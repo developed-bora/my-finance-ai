@@ -1129,7 +1129,7 @@
           <div>
             <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Kategori Pengeluaran</label>
             <select name="category" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-850 border border-slate-200 dark:border-white/10 text-sm">
-              ${EXPENSE_CATS.map(c => `<option value="${c}" ${existing?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+              ${(existing?.category && !EXPENSE_CATS.includes(existing.category) ? [existing.category, ...EXPENSE_CATS] : EXPENSE_CATS).map(c => `<option value="${c}" ${existing?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
           </div>
           <div class="grid grid-cols-2 gap-3">
