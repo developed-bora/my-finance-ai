@@ -433,7 +433,15 @@
     $('#modal-backdrop').onclick = closeModal;
 
     function getGeminiKey() { return localStorage.getItem('mfa_gemini_key') || ''; }
-    function getGeminiModel() { return localStorage.getItem('mfa_gemini_model') || 'gemini-2.5-flash'; }
+    function getGeminiModel() {
+      const legacy = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      let m = localStorage.getItem('mfa_gemini_model');
+      if (!m || legacy.includes(m)) {
+        m = 'gemini-3.5-flash-lite';
+        localStorage.setItem('mfa_gemini_model', m);
+      }
+      return m;
+    }
 
     function updateAIBadge() {
       const hasKey = !!getGeminiKey();
@@ -818,10 +826,10 @@
       });
     }
 
-    async function callGemini(systemPrompt, userPrompt) {
+    async function callGemini(systemPrompt, userPrompt, overrideModel = null) {
       const apiKey = getGeminiKey();
       if (!apiKey) throw new Error('API Key Gemini belum diatur. Buka menu Pengaturan untuk mengaktifkan AI.');
-      const model = getGeminiModel();
+      const model = overrideModel || getGeminiModel();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
@@ -835,6 +843,13 @@
       const data = await res.json();
       if (!res.ok) {
         const msg = data?.error?.message || `HTTP ${res.status}`;
+        if (!overrideModel) {
+          const suggested = msg.match(/use models\/([a-zA-Z0-9._-]+)/i);
+          if (suggested && suggested[1] && suggested[1] !== model) {
+            localStorage.setItem('mfa_gemini_model', suggested[1]);
+            return callGemini(systemPrompt, userPrompt, suggested[1]);
+          }
+        }
         throw new Error(msg);
       }
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -2706,15 +2721,15 @@
             <form id="ai-settings-form" class="space-y-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-500 mb-1">Gemini API Key (dari Google AI Studio)</label>
-                <input type="password" name="apiKey" value="${esc(apiKey)}" placeholder="Tempel API Key AIza... di sini"
+                <input type="password" name="apiKey" value="${esc(apiKey)}" placeholder="Tempel Gemini API Key dari Google AI Studio di sini"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-850 border border-slate-200 dark:border-white/10 text-sm" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-500 mb-1">Model Gemini</label>
                 <select name="model" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-850 border border-slate-200 dark:border-white/10 text-sm">
-                  <option value="gemini-2.5-flash" ${model==='gemini-2.5-flash'?'selected':''}>Gemini 2.5 Flash (Cepat & Direkomendasikan)</option>
-                  <option value="gemini-2.0-flash" ${model==='gemini-2.0-flash'?'selected':''}>Gemini 2.0 Flash</option>
-                  <option value="gemini-1.5-flash" ${model==='gemini-1.5-flash'?'selected':''}>Gemini 1.5 Flash</option>
+                  <option value="gemini-3.5-flash-lite" ${model==='gemini-3.5-flash-lite'?'selected':''}>Gemini 3.5 Flash-Lite (Terbaru & Direkomendasikan)</option>
+                  <option value="gemini-3.5-flash" ${model==='gemini-3.5-flash'?'selected':''}>Gemini 3.5 Flash</option>
+                  <option value="gemini-2.5-pro" ${model==='gemini-2.5-pro'?'selected':''}>Gemini 2.5 Pro</option>
                 </select>
               </div>
               <div class="flex flex-wrap gap-2 pt-1">
